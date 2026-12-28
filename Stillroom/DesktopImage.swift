@@ -128,34 +128,21 @@ final class DesktopPanel: NSPanel {
     override var canBecomeMain:Bool { false }
     override func constrainFrameRect(_ frameRect:NSRect,to screen:NSScreen?) -> NSRect { frameRect }
     let display:UInt32
-    let interactive:Bool
-    var scene:String
-    var look:Look
     init(screen:NSScreen,display:UInt32,desk:Desk) {
         self.display = display
-        interactive = desk.quiet
-        scene = desk.wallpaperScene
-        look = desk.theme
         super.init(contentRect:screen.frame,styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
         hidesOnDeactivate = false
         isOpaque = true
-        backgroundColor = NSColor(look.base)
-        level = .init(rawValue:Int(CGWindowLevelForKey(interactive ? .desktopIconWindow : .desktopWindow))+1)
-        ignoresMouseEvents = !interactive
+        backgroundColor = NSColor(desk.theme.base)
+        level = .init(rawValue:Int(CGWindowLevelForKey(.desktopIconWindow))+1)
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces,.stationary,.ignoresCycle]
         hasShadow = false
         isMovable = false
         animationBehavior = .none
-        if interactive {
-            let host = NSHostingView(rootView:Home(desktop:true).environmentObject(desk).ignoresSafeArea())
-            host.sizingOptions = []
-            contentView = host
-        } else {
-            let host = NSHostingView(rootView:Wallpaper(scene:scene,look:look))
-            host.sizingOptions = []
-            contentView = host
-        }
+        let host = NSHostingView(rootView:Home(desktop:true).environmentObject(desk).ignoresSafeArea())
+        host.sizingOptions = []
+        contentView = host
         setFrame(screen.frame,display:true)
     }
 }
@@ -169,13 +156,11 @@ extension Desk {
     }
     func updateWallpaper() {
         var next = [DesktopPanel]()
-        if quiet || wallpaper {
+        if quiet {
             for screen in NSScreen.screens {
                 guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { continue }
-                if let panel = wallpaperWindows.first(where: { $0.display == id && $0.interactive == quiet && (quiet || ($0.scene == wallpaperScene && $0.look == theme)) }) {
+                if let panel = wallpaperWindows.first(where: { $0.display == id }) {
                     if panel.frame != screen.frame { panel.setFrame(screen.frame,display:true) }
-                    panel.scene = wallpaperScene
-                    panel.look = theme
                     next.append(panel)
                 } else {
                     let panel = DesktopPanel(screen:screen,display:id,desk:self)

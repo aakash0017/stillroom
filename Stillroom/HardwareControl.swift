@@ -55,7 +55,7 @@ import SwiftUI
             var next = saved
             if next.lights[id] == nil || worker?.isRunning != true { next.lights[id] = next.lights[id] ?? prior; try protect(next) }
             guard ScreenService.write?(id,Float(max(0.05,min(level,1)))) == 0 else {
-                throw DeviceError("macOS declined brightness control. Use software dimming in Display.")
+                throw DeviceError("macOS declined brightness control. Use Brightness in Theme.")
             }
             revision += 1; issue = nil
         } catch { issue = error.localizedDescription }
@@ -189,8 +189,8 @@ struct ScreenPanel:View {
                     Button("+ 5%") { control.setBrightness(id,value+0.05) }
                     Button("Full backlight") { control.setBrightness(id,1) }
                 }
-                Text("For a fixed backlight, choose a level here and adjust software dimming under Display. Automatic brightness on the Mac may still change it.").font(.callout).foregroundStyle(.secondary)
-            } else { Text("Hardware brightness unavailable. Use Display → Dim.") }
+                Text("For a fixed backlight, choose a level here and adjust software dimming under Theme. Automatic brightness on the Mac may still change it.").font(.callout).foregroundStyle(.secondary)
+            } else { Text("Hardware brightness unavailable. Use Theme → Brightness.") }
             if let current = modes.first(where:{ $0.ioDisplayModeID == active }) {
                 LabeledContent("Resolution",value:"\(current.width) × \(current.height)")
                 if Set(modes.map(title)).count < 2 {

@@ -23,14 +23,16 @@ struct DailyCalendar {
         }) else { throw CocoaError(.fileReadCorruptFile) }
     }
 
-    // The collection debuts the day after this release. Arithmetic on civil
-    // dates keeps a full day per picture, even over DST, sleep and relaunch.
-    func entry(at date:Date, zone:TimeZone = .current) -> DailyEntry? {
+    // Keep the original rotation in sync on both sides of the reference date.
+    // Count local calendar days so DST and sleep don't shift the changeover.
+    func entry(at date:Date, zone:TimeZone = .current, offset:Int = 0) -> DailyEntry? {
         var calendar = Calendar(identifier:.gregorian)
         calendar.timeZone = zone
-        guard let first = calendar.date(from:DateComponents(year:2026,month:12,day:29)),
-              let days = calendar.dateComponents([.day],from:first,to:calendar.startOfDay(for:date)).day,
-              days >= 0 else { return nil }
-        return entries[days % entries.count]
+        guard let reference = calendar.date(from:DateComponents(year:2026,month:12,day:29)),
+              let days = calendar.dateComponents([.day],from:reference,to:calendar.startOfDay(for:date)).day
+        else { return nil }
+        let count = entries.count
+        let index = (days % count + offset % count) % count
+        return entries[index < 0 ? index + count : index]
     }
 }

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 base="$(mktemp -d "${TMPDIR:-/tmp}/Stillroom-release.XXXXXX")"
 release="$base/Stillroom for Mac"
 app="${STILLROOM_OUTPUT:-Stillroom.app}"
-test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 0.7.1
+test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 0.7.6
 mkdir -p "$release/Stillroom"
 cp README.md .gitignore "$release/"
 cp Stillroom/*.swift Stillroom/*.sh Stillroom/*.plist Stillroom/Sources.md "$release/Stillroom/"

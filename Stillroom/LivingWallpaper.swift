@@ -30,7 +30,7 @@ import ImageIO
 extension Desk {
     var today: DailyEntry? {
         guard prefs.dailyArt != false else { return nil }
-        return DailyGallery.shared.calendar?.entry(at:now)
+        return DailyGallery.shared.calendar?.entry(at:now,offset:prefs.dailyOffset ?? 0)
     }
     var wallpaperScene:String { today?.scene ?? prefs.scene }
 }
@@ -38,15 +38,25 @@ extension Desk {
 struct WallpaperSettings: View {
     @EnvironmentObject var d:Desk
     var body:some View {
-        Picker("Wallpaper",selection:$d.library.prefs.wallpaperChoice) {
+        Picker("Wallpaper",selection:$d.settings.prefs.wallpaperChoice) {
             Text("Daily collection").tag("Daily")
             ForEach(["Hills","Dunes","Plain"],id:\.self) { Text($0).tag($0) }
         }
         if d.prefs.dailyArt != false {
-            Toggle("Animate the desktop",isOn:Binding(get:{ d.prefs.dailyMotion != false },set:{ d.library.prefs.dailyMotion = $0 }))
-            Toggle("Show the daily fact",isOn:Binding(get:{ d.prefs.dailyFacts != false },set:{ d.library.prefs.dailyFacts = $0 }))
-            Text(d.today == nil ? "Your first scene arrives at midnight. Today’s wallpaper stays in place until then." :
-                 "A new scene at local midnight, from 30 stored on this Mac. Reduce Motion and Low Power Mode pause the animation.")
+            if let today = d.today, let collection = DailyGallery.shared.calendar {
+                LabeledContent(today.title) {
+                    Button("Next wallpaper") {
+                        let count = collection.entries.count
+                        let next = ((d.prefs.dailyOffset ?? 0) % count + 1) % count
+                        d.settings.prefs.dailyOffset = next == 0 ? nil : next
+                    }
+                    .help("Change the picture and fact together. The next pair arrives at midnight.")
+                }
+            }
+            Toggle("Animate the desktop",isOn:Binding(get:{ d.prefs.dailyMotion != false },set:{ d.settings.prefs.dailyMotion = $0 }))
+            Toggle("Show the daily fact",isOn:Binding(get:{ d.prefs.dailyFacts != false },set:{ d.settings.prefs.dailyFacts = $0 }))
+            Text(d.today == nil ? "Stillroom couldn’t load the daily collection. Your fixed wallpaper is shown instead." :
+                 "The wallpaper and fact change at local midnight. Reduce Motion and Low Power Mode pause the animation.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -66,7 +76,8 @@ struct StillBackground:View {
 struct LivingWallpaper:View {
     let item:DailyEntry
     let image:CGImage
-    let night:Bool
+    let look:Look
+    var night:Bool { look == .night }
     let animate:Bool
     let arrival:Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -77,7 +88,7 @@ struct LivingWallpaper:View {
                 AtmosphereLayer(motion:item.motion)
             }
             // Protect the type without a visible boundary or title-bar strip.
-            let ink = Color(hex:night ? 0x111D21 : 0xFCF7EB)
+            let ink = night ? Color(hex:0x111D21) : look.base
             LinearGradient(stops:[
                 .init(color:ink.opacity(night ? 0.87 : 0.76),location:0),
                 .init(color:ink.opacity(night ? 0.65 : 0.48),location:0.29),
@@ -97,7 +108,7 @@ struct DailyCaption:View {
         VStack(alignment:.leading,spacing:8*unit) {
             HStack(spacing:8) {
                 Rectangle().frame(width:20*unit,height:1)
-                Text(item.category.uppercased()).tracking(1.25*unit)
+                Text(item.category)
             }.font(.system(size:10.5*unit,weight:.semibold)).opacity(0.84)
             Text(item.title).font(.system(size:23*unit,weight:.medium,design:.serif))
             Text(item.fact).font(.system(size:14*unit,weight:.regular))

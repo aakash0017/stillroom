@@ -19,28 +19,100 @@ extension Desk {
 
 struct DesktopPins: View {
     @EnvironmentObject var d: Desk
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var page = 0
-    let width: CGFloat
+    @GestureState private var drag: PinDrag?
+    let size: CGSize
     let progress: Double
-    let desktop: Bool
+
+    private struct PinDrag {
+        let id: String
+        let center: CGPoint
+    }
+
     var body: some View {
         let apps = d.homePins
-        let size = max(1,Int((width - 90)/100))
-        let last = max(0,(apps.count-1)/size)
-        let current = min(page,last)
-        let visible = Array(apps.dropFirst(current*size).prefix(size))
-        HStack(alignment:.center,spacing:8) {
-            if last > 0 { arrow("chevron.left",step:-1,from:current,enabled:current>0) }
-            ForEach(Array(visible.enumerated()),id:\.element.id) { i,app in
-                PinTile(app:app,desktop:desktop).arrival(progress,index:i)
+        let ids = apps.map(\.id)
+        let layout = PinLayout(size:size,ids:ids,prefs:d.prefs,page:page)
+        let preview = drag.map { move in
+            let proposed = layout.moved(move.id,to:move.center,in:d.prefs)
+            return PinLayout(size:size,ids:ids,prefs:proposed,page:layout.page)
+        } ?? layout
+        ZStack(alignment:.topLeading) {
+            if let drag, let slot = preview.points[drag.id] {
+                RoundedRectangle(cornerRadius:15,style:.continuous)
+                    .fill(.white.opacity(0.13))
+                    .overlay { RoundedRectangle(cornerRadius:15).strokeBorder(.white.opacity(0.72),style:StrokeStyle(lineWidth:1.5,dash:[5,4])) }
+                    .frame(width:82,height:88).position(slot)
+                    .allowsHitTesting(false).accessibilityHidden(true)
             }
-            if last > 0 { arrow("chevron.right",step:1,from:current,enabled:current<last) }
-        }.buttonStyle(.plain).foregroundStyle(.white)
-            .onChange(of:last) { page = min(page,last) }
+            ForEach(Array(apps.enumerated()),id:\.element.id) { index,app in
+                if let origin = layout.points[app.id] {
+                    let moving = drag?.id == app.id
+                    let center = (moving ? drag?.center : preview.points[app.id]) ?? origin
+                    PinTile(app:app,moving:moving)
+                        .gesture(interaction(app,origin:origin,layout:layout))
+                        .contextMenu { actions(app,layout:layout) }
+                        .arrival(progress,index:index)
+                        .position(center)
+                        .zIndex(moving ? 1:0)
+                        .animation(moving || reduce ? nil : .easeOut(duration:0.16),value:center)
+                }
+            }
+            if layout.lastPage > 0 {
+                arrow(-1,enabled:layout.page>0).position(x:layout.firstX-69,y:layout.rowY)
+                let shown = min(layout.capacity,layout.row.count-layout.page*layout.capacity)
+                arrow(1,enabled:layout.page<layout.lastPage)
+                    .position(x:layout.firstX+CGFloat(shown-1)*PinLayout.step+69,y:layout.rowY)
+            }
+        }
+        .frame(width:size.width,height:size.height,alignment:.topLeading)
+        .coordinateSpace(name:"Home pins")
+        .buttonStyle(.plain).foregroundStyle(.white)
+        .onChange(of:layout.lastPage) { page = layout.page }
     }
-    func arrow(_ symbol:String,step:Int,from:Int,enabled:Bool) -> some View {
-        Button { page = from+step } label: {
-            Image(systemName:symbol).frame(width:30,height:30).background(.black.opacity(0.5),in:Circle())
+
+    // Keep pointer movement local to this screen. Only the final drop changes
+    // saved settings, and a completed drag can never also trigger a launch.
+    private func interaction(_ app:LocalApp,origin:CGPoint,layout:PinLayout) -> some Gesture {
+        func center(_ value:DragGesture.Value) -> CGPoint {
+            CGPoint(x:origin.x+value.translation.width,y:origin.y+value.translation.height)
+        }
+        let move = DragGesture(minimumDistance:5,coordinateSpace:.named("Home pins"))
+            .updating($drag) { value,state,_ in
+                state = PinDrag(id:app.id,center:center(value))
+            }
+            .onEnded { value in
+                d.settings.prefs = layout.moved(app.id,to:center(value),in:d.prefs)
+            }
+        return move.exclusively(before:TapGesture().onEnded { d.launch(app) })
+    }
+
+    @ViewBuilder private func actions(_ app:LocalApp,layout:PinLayout) -> some View {
+        if let index = layout.row.firstIndex(of:app.id) {
+            ForEach([-1,1],id:\.self) { step in
+                Button(step < 0 ? "Move left":"Move right") {
+                    d.settings.prefs = layout.inserted(app.id,at:index+step,in:d.prefs)
+                    page = (index+step)/layout.capacity
+                }.disabled(!layout.row.indices.contains(index+step))
+            }
+        } else {
+            Button("Return to row") {
+                d.settings.prefs = layout.inserted(app.id,at:layout.row.count,in:d.prefs)
+                page = layout.row.count/layout.capacity
+            }
+        }
+        if d.prefs.pinPositions?.isEmpty == false {
+            Button("Return all to row") { d.settings.prefs.pinPositions = nil; page = 0 }
+        }
+        Divider()
+        Button("Unpin " + app.name) { d.settings.prefs.removePin(app.id) }
+    }
+
+    private func arrow(_ step:Int,enabled:Bool) -> some View {
+        Button { page += step } label: {
+            Image(systemName:step<0 ? "chevron.left":"chevron.right")
+                .frame(width:30,height:30).background(.black.opacity(0.5),in:Circle())
         }.disabled(!enabled).opacity(enabled ? 1:0.35).accessibilityLabel(step<0 ? "Previous pins":"Next pins")
     }
 }
@@ -62,19 +134,19 @@ private struct PinTile: View {
     @EnvironmentObject var d: Desk
     @Environment(\.accessibilityReduceMotion) var reduce
     let app: LocalApp
-    let desktop: Bool
+    let moving: Bool
     @State private var over = false
     var body: some View {
-        Button {
-            d.launch(app)
-        } label: {
-            VStack(spacing:8) {
-                Image(nsImage:d.homeIcon(for:app)).resizable().interpolation(.high)
-                    .frame(width:58,height:58).shadow(color:.black.opacity(0.22),radius:4,y:3)
-                    .scaleEffect(over && !reduce ? 1.12:1)
-                PinCaption(text:app.name)
-            }.frame(width:92).contentShape(Rectangle())
-        }.help(app.name).onHover { over = $0 }.animation(.easeOut(duration:0.14),value:over)
-            .contextMenu { Button("Unpin " + app.name) { d.library.prefs.togglePin(app.id) } }
+        VStack(spacing:8) {
+            Image(nsImage:d.homeIcon(for:app)).resizable().interpolation(.high)
+                .frame(width:58,height:58).shadow(color:.black.opacity(0.22),radius:4,y:3)
+                .scaleEffect((moving || over) && !reduce ? 1.12:1)
+            PinCaption(text:app.name)
+        }
+        .frame(width:92).contentShape(Rectangle())
+        .help(app.name + " · Drag to move")
+        .onHover { over = $0 }.animation(.easeOut(duration:0.14),value:over)
+        .accessibilityElement(children:.ignore).accessibilityLabel(app.name)
+        .accessibilityAddTraits(.isButton).accessibilityAction { d.launch(app) }
     }
 }

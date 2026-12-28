@@ -158,9 +158,10 @@ struct HomeSurface: View {
             let edge = max(34,box.size.width*0.067)
             let lift = sin(progress * .pi)
             let item = d.today
+            let image = item.flatMap { DailyGallery.shared.image(for:$0) }
             ZStack(alignment:.topLeading) {
-                if let item, let image = DailyGallery.shared.image(for:item) {
-                    LivingWallpaper(item:item,image:image,night:d.theme == .night,
+                if let item, let image {
+                    LivingWallpaper(item:item,image:image,look:d.theme,
                                     animate:d.quiet && d.prefs.dailyMotion != false,arrival:progress)
                         .saturation(d.theme == .graphite ? 0:1).ignoresSafeArea()
                 } else {
@@ -175,33 +176,22 @@ struct HomeSurface: View {
                 HStack(spacing:6) {
                     Spacer()
                     HStack(spacing:6) {
-                    if d.clock.running {
-                        Button { visit(.focus) } label:{ Label(d.clock.time,systemImage:"timer").monospacedDigit() }
-                            .padding(.trailing,10)
-                    }
-                    HomeControl(icon:"magnifyingglass",title:d.searchShortcutActive ? "Search  ⌘Space":"Search  ⌘J") { d.search.toggle(d) }
-                    if d.quiet {
-                        HomeControl(icon:"rectangle.compress.vertical",title:"Restore desktop  ⇧⌘D") { d.restoreDesktop() }
-                    }
-                    if desktop {
-                        HomeControl(icon:"gearshape",title:"Settings") { visit(.settings) }
-                    } else {
-                        HomeControl(icon:"gearshape",title:"Settings  ⌘,") { visit(.settings) }
-                            .popover(isPresented:$d.quick) { Quick().environmentObject(d) }
-                    }
+                        HomeControl(icon:"magnifyingglass",title:d.searchShortcutActive ? "Search  ⌘Space":"Search  ⌘J") { d.search.toggle(d) }
+                        HomeControl(icon:"gearshape",title:desktop ? "Settings":"Settings  ⌘,") {
+                            d.panel = .theme
+                            d.showDesk(.settings)
+                        }
                     }.padding(.horizontal,item == nil ? 0:5)
                         .background(d.theme.base.opacity(item == nil ? 0:0.82),in:Capsule())
                 }.font(.system(size:14,weight:.medium)).padding(.trailing,32).padding(.top,d.quiet ? 46:22)
                 VStack(alignment:.leading,spacing:0) {
                     Text(d.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
                         .font(.system(size:16*unit,weight:.medium)).tracking(0.45*unit).opacity(0.84)
-                    if d.prefs.showTime {
-                        HStack(alignment:.firstTextBaseline,spacing:13*unit) {
-                            Text(timePart(d.prefs.military ? "HH:mm":"h:mm"))
-                                .font(.system(size:98*unit,weight:.regular,design:.serif)).tracking(-4*unit)
-                            if !d.prefs.military { Text(timePart("a")).font(.system(size:15*unit,weight:.semibold)).tracking(1.2) }
-                        }.padding(.leading,-3*unit)
-                    }
+                    HStack(alignment:.firstTextBaseline,spacing:13*unit) {
+                        Text(d.prefs.homeTime(at:d.now))
+                            .font(.system(size:98*unit,weight:.regular,design:.serif)).tracking(-4*unit)
+                        if !d.prefs.military { Text(timePart("a")).font(.system(size:15*unit,weight:.semibold)).tracking(1.2) }
+                    }.padding(.leading,-3*unit)
                     if !d.quiet || progress < 0.23 {
                         Button { d.toggleQuiet() } label: {
                             HStack(spacing:10) {
@@ -214,25 +204,19 @@ struct HomeSurface: View {
                             .padding(.top,15).allowsHitTesting(!d.quiet)
                             .scaleEffect(1-progress,anchor:.leading).opacity(max(0,1-progress/0.23))
                     }
-                    if d.quiet, let item, d.prefs.dailyFacts != false {
-                        let reveal = max(0,min(1,(progress-0.28)/0.6))
+                    if let item, image != nil, d.prefs.dailyFacts != false {
+                        let reveal = d.quiet ? max(0,min(1,(progress-0.28)/0.6)) : 1
                         DailyCaption(item:item,unit:unit,width:min(392*unit,box.size.width*0.355))
                             .padding(.top,23*unit).opacity(reveal).offset(y:10*(1-reveal))
                     }
                 }.offset(y:-9*lift).padding(.top,box.size.height*0.147).padding(.leading,edge)
                 if d.quiet && !d.homePins.isEmpty {
-                    DesktopPins(width:box.size.width-2*edge,progress:progress,desktop:desktop)
-                        .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottomLeading)
-                        .padding(.leading,edge-14).padding(.bottom,max(70,box.size.height*0.098))
+                    DesktopPins(size:box.size,progress:progress)
                 }
             }.buttonStyle(.plain).foregroundStyle(foreground).clipped()
         }
     }
     func timePart(_ format:String) -> String {
         let f = DateFormatter(); f.dateFormat = format; return f.string(from:d.now)
-    }
-    func visit(_ page:SectionID) {
-        if page == .settings { d.panel = "Mac Desktop" }
-        d.showDesk(page)
     }
 }

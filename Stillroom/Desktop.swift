@@ -5,13 +5,19 @@ import SwiftUI
 // the traffic lights hidden. Keep that window intact for Restore and put the
 // session in a keyable, edge-to-edge window with ordinary app window stacking.
 final class SessionWindow: NSWindow {
-    weak var previous: NSWindow?
+    private(set) weak var previous: NSWindow?
     weak var desk: Desk?
+    private let previousAlpha:CGFloat
+    private let previousIgnoredClicks:Bool
+    private let previousExcluded:Bool
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
     override func constrainFrameRect(_ frameRect:NSRect,to screen:NSScreen?) -> NSRect { frameRect }
     override func performClose(_ sender: Any?) { desk?.restoreDesktop() }
     init(previous:NSWindow, screen:NSScreen, desk:Desk) {
+        previousAlpha = previous.alphaValue
+        previousIgnoredClicks = previous.ignoresMouseEvents
+        previousExcluded = previous.isExcludedFromWindowsMenu
         super.init(contentRect:screen.frame,styleMask:.borderless,backing:.buffered,defer:false)
         self.previous = previous
         self.desk = desk
@@ -25,6 +31,42 @@ final class SessionWindow: NSWindow {
         contentView = host
         setFrame(screen.frame,display:false)
     }
+
+    func presentDesktop() {
+        guard let previous else { return }
+        // The SwiftUI scene can be ordered forward again on app activation.
+        // Keep it out of the way for the entire session, including that frame.
+        previous.ignoresMouseEvents = true
+        previous.alphaValue = 0
+        previous.isExcludedFromWindowsMenu = true
+        NotificationCenter.default.addObserver(self,selector:#selector(redirectFocus),
+            name:NSWindow.didBecomeKeyNotification,object:previous)
+        makeKeyAndOrderFront(nil)
+        previous.orderOut(nil)
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps:true) }
+    }
+
+    @objc private func redirectFocus(_ notification:Notification) {
+        // Finish AppKit's focus change before making a different window key.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.desk?.sessionWindow === self, let previous = self.previous else { return }
+            if previous.isKeyWindow { self.makeKeyAndOrderFront(nil) }
+            previous.orderOut(nil)
+        }
+    }
+
+    func finishDesktop() {
+        NotificationCenter.default.removeObserver(self,name:NSWindow.didBecomeKeyNotification,object:previous)
+        if let previous {
+            previous.ignoresMouseEvents = previousIgnoredClicks
+            previous.isExcludedFromWindowsMenu = previousExcluded
+            previous.alphaValue = previousAlpha
+            if NSApp.isActive { previous.makeKeyAndOrderFront(nil) }
+            else { previous.orderBack(nil) }
+        }
+        orderOut(nil)
+        contentView = nil
+    }
 }
 
 extension Desk {
@@ -34,195 +76,33 @@ extension Desk {
     func showDesk(_ page:SectionID) {
         section = page
         if let w = mainDeskWindow {
-            w.deminiaturize(nil)
+            if w.isMiniaturized { w.deminiaturize(nil) }
             w.makeKeyAndOrderFront(nil)
         }
-        NSApp.activate(ignoringOtherApps:true)
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps:true) }
     }
 
-}
-
-import Carbon.HIToolbox
-import CoreAudio
-import AudioToolbox
-
-// Register only these shortcuts. No keyboard event tap or input recording.
-@MainActor final class DesktopKeys {
-    private var refs = [EventHotKeyRef]()
-    private var handler:EventHandlerRef?
-    weak var desk:Desk?
-    func stop() {
-        for ref in refs { UnregisterEventHotKey(ref) }
-        refs = []
-        if let handler { RemoveEventHandler(handler) }
-        handler = nil
-    }
-    func start(_ desk:Desk) -> Bool {
-        stop()
-        self.desk = desk
-        var type = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
-        let result = InstallEventHandler(GetApplicationEventTarget(), { _,event,context in
-            guard let event, let context else { return OSStatus(eventNotHandledErr) }
-            var key = EventHotKeyID()
-            guard GetEventParameter(event,EventParamName(kEventParamDirectObject),EventParamType(typeEventHotKeyID),nil,MemoryLayout<EventHotKeyID>.size,nil,&key) == noErr,
-                  key.signature == 0x5354524D else { return OSStatus(eventNotHandledErr) }
-            let object = Unmanaged<DesktopKeys>.fromOpaque(context).takeUnretainedValue()
-            let action = key.id
-            Task { @MainActor in object.invoke(action) }
-            return noErr
-        },1,&type,Unmanaged.passUnretained(self).toOpaque(),&handler)
-        guard result == noErr else { return false }
-        for (i,key) in [kVK_ANSI_H,kVK_ANSI_0,kVK_ANSI_LeftBracket,kVK_ANSI_RightBracket].enumerated() {
-            var ref:EventHotKeyRef?
-            let tag = EventHotKeyID(signature:0x5354524D,id:UInt32(i))
-            guard RegisterEventHotKey(UInt32(key),UInt32(controlKey | optionKey),tag,GetApplicationEventTarget(),0,&ref) == noErr, let ref else {
-                stop(); return false
-            }
-            refs.append(ref)
-        }
-        return true
-    }
-    func invoke(_ action:UInt32) {
-        guard let desk else { return }
-        switch action {
-        case 0: desk.showDesk(.home)
-        case 1: desk.restoreDesktop()
-        default:
-            let id = CGMainDisplayID()
-            if let value = ScreenService.brightness(id) {
-                desk.hardware.setBrightness(id,Double(value)+(action == 2 ? -0.05:0.05))
-            } else { desk.panel = "Hardware"; desk.showDesk(.settings) }
-        }
-    }
-}
-
-enum SystemSound {
-    static func device() -> AudioDeviceID? {
-        var id:AudioDeviceID = 0
-        var size = UInt32(MemoryLayout.size(ofValue:id))
-        var address = AudioObjectPropertyAddress(mSelector:kAudioHardwarePropertyDefaultOutputDevice,mScope:kAudioObjectPropertyScopeGlobal,mElement:kAudioObjectPropertyElementMain)
-        return AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject),&address,0,nil,&size,&id) == noErr && id != 0 ? id : nil
-    }
-    static func volume(set:Float? = nil) -> Float? {
-        guard let id = device() else { return nil }
-        var address = AudioObjectPropertyAddress(mSelector:kAudioHardwareServiceDeviceProperty_VirtualMainVolume,mScope:kAudioDevicePropertyScopeOutput,mElement:kAudioObjectPropertyElementMain)
-        var allowed:DarwinBoolean = false
-        guard AudioObjectIsPropertySettable(id,&address,&allowed) == noErr, allowed.boolValue else { return nil }
-        var value = set ?? Float(0)
-        var size = UInt32(MemoryLayout.size(ofValue:value))
-        if set != nil, AudioObjectSetPropertyData(id,&address,0,nil,size,&value) != noErr { return nil }
-        return AudioObjectGetPropertyData(id,&address,0,nil,&size,&value) == noErr ? value:nil
-    }
-}
-
-extension Desk {
-    func configureKeys(_ on:Bool) {
-        if on && !keys.start(self) {
-            message = "Could not register the shortcuts. Another app may already use one of them."
-            library.prefs.globalKeys = false
-        } else {
-            if !on { keys.stop() }
-            library.prefs.globalKeys = on
-        }
-        save()
-    }
-    func setImmersive(_ enabled:Bool) {
-        guard let window = NSApp.windows.first(where:{ $0.title == "Stillroom" && !($0 is NSPanel) }) else { return }
-        if enabled {
-            guard let screen = window.screen,!window.styleMask.contains(.fullScreen), originalFrame == nil else { return }
-            originalFrame = window.frame
-            priorPresentation = NSApp.presentationOptions
-            NSApp.presentationOptions = [.autoHideDock,.autoHideMenuBar]
-            window.setFrame(screen.frame,display:true,animate:!NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        } else if let originalFrame {
-            NSApp.presentationOptions = priorPresentation
-            window.setFrame(originalFrame,display:true,animate:!NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-            self.originalFrame = nil
-        }
-    }
-    func updateException() {
-        let current = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
-        let pause = prefs.exceptions?.contains(current) == true
-        guard pause != bypass else { return }
-        bypass = pause; updateFilter()
-    }
-}
-
-struct WorkspacePanel: View {
-    @EnvironmentObject var d:Desk
-    @State var apps = [LocalApp]()
-    @State var volume = SystemSound.volume()
-    var body:some View {
-        Section("Workspace") {
-            Toggle("Fill the screen and auto-hide the menu bar and Dock in Stillroom",isOn:Binding(get:{d.originalFrame != nil},set:{d.setImmersive($0)})).disabled(d.quiet)
-            Toggle("Dynamic Island",isOn:$d.islandEnabled)
-            Button("Customize Dynamic Island") { d.panel = "Bars" }
-            Button("Restore Mac appearance") { d.restoreDesktop() }
-        }
-        Section("Shortcuts in any app") {
-            Toggle("Enable global shortcuts",isOn:Binding(get:{d.prefs.globalKeys == true},set:{ d.configureKeys($0) }))
-            LabeledContent("Show Stillroom",value:"⌃⌥H")
-            LabeledContent("Restore Mac appearance",value:"⌃⌥0")
-            LabeledContent("Main display backlight",value:"⌃⌥[   ⌃⌥]")
-        }
-        Section("Original colors for selected apps") {
-            Text("Pause the color profile, monochrome and tint when a selected application is in front. Hardware controls stay as set.").foregroundStyle(.secondary)
-            Menu("Add exception") {
-                ForEach(apps) { app in
-                    if let id = Bundle(url:app.url)?.bundleIdentifier, !(d.prefs.exceptions ?? []).contains(id) {
-                        Button(app.name) { d.library.prefs.exceptions = (d.prefs.exceptions ?? []) + [id] }
-                    }
-                }
-            }
-            ForEach(d.prefs.exceptions ?? [],id:\.self) { id in
-                HStack {
-                    Text(apps.first { Bundle(url:$0.url)?.bundleIdentifier == id }?.name ?? id)
-                    Spacer()
-                    Button("Remove") { d.library.prefs.exceptions?.removeAll { $0 == id }; d.updateException() }
-                }
-            }
-        }.onAppear { apps = d.apps }
-        Section("Mac controls") {
-            if let level = volume {
-                Slider(value:Binding(get:{level},set:{ volume = SystemSound.volume(set:$0) }),in:0...1) { Text("System output") }
-            }
-            Text("Volume changes stay in effect after quitting. Network and Focus settings open in macOS.").font(.callout).foregroundStyle(.secondary)
-            HStack {
-                ForEach(["Wi-Fi","Bluetooth","Focus","Notifications"],id:\.self) { name in
-                    Button(name) {
-                        let panel = ["Wi-Fi":"com.apple.wifi-settings-extension","Bluetooth":"com.apple.BluetoothSettings","Focus":"com.apple.Focus-Settings.extension","Notifications":"com.apple.Notifications-Settings.extension"][name]!
-                        if let url = URL(string:"x-apple.systempreferences:"+panel) { NSWorkspace.shared.open(url) }
-                    }
-                }
-            }
-        }
-    }
 }
 
 extension Desk {
     func toggleQuiet() {
         if quiet { restoreDesktop(); return }
-        showDesk(.home)
         guard let window = mainDeskWindow, let screen = window.screen else { return }
         guard !window.styleMask.contains(.fullScreen) else {
             message = "Leave macOS full screen first, then start Stillroom."
             return
         }
-        island.dismiss()
+        // Start should never request focus for the window it is about to hide.
+        section = .home
         quietPresentation = NSApp.presentationOptions
         let session = SessionWindow(previous:window,screen:screen,desk:self)
         sessionWindow = session
         quiet = true
         applyDock()
-        // One session controls all displays. Keep the user's prior display selection for later.
-        filterOn = false
-        fullColor = true
-        mono = prefs.grayscaleOnStart != false
         updateFilter()
         updateWallpaper()
         quietStart = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : Date()
-        session.makeKeyAndOrderFront(nil)
-        window.orderOut(nil)
+        session.presentDesktop()
     }
     func applyDock() {
         dockCheck?.cancel()
@@ -255,9 +135,6 @@ extension Desk {
         NSApp.presentationOptions = quietPresentation
         let session = sessionWindow
         sessionWindow = nil
-        if NSApp.isActive { session?.previous?.makeKeyAndOrderFront(nil) }
-        else { session?.previous?.orderBack(nil) }
-        session?.orderOut(nil)
-        session?.contentView = nil
+        session?.finishDesktop()
     }
 }

@@ -196,7 +196,7 @@ enum SearchItem:Identifiable {
     }
     func pin(_ app:LocalApp) {
         guard let desk else { return }
-        desk.library.prefs.togglePin(app.id)
+        desk.settings.prefs.togglePin(app.id)
         selection = app.id
         focus()
     }
@@ -309,9 +309,7 @@ struct SearchView:View {
                 HStack(spacing:13) {
                     switch item {
                     case .app(let app):
-                        if d.prefs.showIcons {
-                            Image(nsImage:d.homeIcon(for:app)).resizable().frame(width:34,height:34)
-                        }
+                        Image(nsImage:d.homeIcon(for:app)).resizable().frame(width:34,height:34)
                     case .tool(let tool):
                         Image(systemName:tool.icon).font(.system(size:17)).foregroundStyle(d.theme.accent)
                             .frame(width:34,height:34).background(d.theme.accent.opacity(0.09),in:RoundedRectangle(cornerRadius:9))
@@ -327,7 +325,7 @@ struct SearchView:View {
                     Image(systemName:pinned ? "pin.fill":"pin").font(.system(size:14,weight:.medium))
                         .foregroundStyle(pinned ? d.theme.accent:d.theme.ink.opacity(0.6))
                         .frame(width:32,height:30).background(d.theme.accent.opacity(pinned ? 0.13:0.045),in:RoundedRectangle(cornerRadius:9))
-                }.help(pinned ? "Unpin from Home and Island":"Pin to Home and Island")
+                }.help(pinned ? "Unpin from Home":"Pin to Home")
                     .accessibilityLabel((pinned ? "Unpin ":"Pin ")+app.name)
             }
         }.padding(.horizontal,12).background(d.theme.accent.opacity(highlight ? 0.12:0),in:RoundedRectangle(cornerRadius:12))

@@ -14,7 +14,7 @@ done
 cp -X Artwork/Daily.json "$app/Contents/Resources/Artwork/"
 cp Info.plist "$app/Contents/"
 target="$(uname -m)-apple-macosx14.0"
-xcrun swiftc -target "$target" -swift-version 5 -O Colors.swift Hardware.swift HardwareControl.swift Limits.swift Model.swift LimitsView.swift Daily.swift LivingWallpaper.swift Desk.swift Desktop.swift Views.swift Home.swift HomePins.swift Search.swift DesktopImage.swift IslandLayout.swift Island.swift Reader.swift Settings.swift -o "$app/Contents/MacOS/Stillroom"
+xcrun swiftc -target "$target" -swift-version 5 -O Colors.swift Hardware.swift HardwareControl.swift Model.swift DisplayProfile.swift Daily.swift LivingWallpaper.swift Desk.swift Desktop.swift Views.swift Notes.swift Home.swift HomePins.swift Search.swift DesktopImage.swift PinLayout.swift Settings.swift -o "$app/Contents/MacOS/Stillroom"
 xcrun swiftc -target "$target" -O Colors.swift Hardware.swift Restore.swift -o "$app/Contents/MacOS/StillroomRestore"
 sign=(--force --sign "${SIGN_IDENTITY:--}" --options runtime)
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then sign+=(--timestamp); fi
@@ -27,5 +27,5 @@ codesign -d --entitlements - --xml "$app" 2>/dev/null > .build/grants.plist
 python3 - <<'PY'
 import plistlib
 with open('.build/grants.plist','rb') as f:
-    assert plistlib.load(f)=={'com.apple.security.app-sandbox':True,'com.apple.security.files.user-selected.read-only':True,'com.apple.security.temporary-exception.mach-lookup.global-name':['com.apple.backlightd'],'com.apple.security.temporary-exception.shared-preference.read-write':['com.apple.coregraphics','com.apple.dock']}
+    assert plistlib.load(f)=={'com.apple.security.app-sandbox':True,'com.apple.security.temporary-exception.mach-lookup.global-name':['com.apple.backlightd'],'com.apple.security.temporary-exception.shared-preference.read-write':['com.apple.coregraphics','com.apple.dock']}
 PY

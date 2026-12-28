@@ -16,7 +16,7 @@ if [[ -z "${SIGN_IDENTITY:-}" ]]; then
     export SIGN_IDENTITY="$ids"
 fi
 export STILLROOM_OUTPUT="$PWD/Stillroom-Distribution.app"
-export STILLROOM_DMG="$PWD/Stillroom-0.7.1-Distribution.dmg"
+export STILLROOM_DMG="$PWD/Stillroom-0.7.6-Distribution.dmg"
 ./Stillroom/test.sh
 ./Stillroom/build.sh
 ./Stillroom/dmg.sh

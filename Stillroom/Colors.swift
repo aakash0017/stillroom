@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 
 struct ColorIssue: LocalizedError {
-    var errorDescription: String? { "macOS could not apply this display effect. Try the optional tint in Display, or use macOS Accessibility color filters." }
+    var errorDescription: String? { "macOS could not apply this display adjustment." }
 }
 
 // Optional compatibility symbols. Never toggle gray unless its prior state can be read.
@@ -30,12 +30,11 @@ struct Ramp: Codable {
         let adjusted = (Double(x) - 0.5) * contrast + 0.5
         return Float(min(1,max(0,adjusted))*shade*tint)
     }
-    func apply(dim:Double = 0, warmth:Double = 0, contrast:Double = 1) -> Bool {
-        guard samples.count == 3, let n = samples.first?.count, (2...65536).contains(n),
-              samples.allSatisfy({ $0.count == n }) else { return false }
-        let values = samples.enumerated().map { i,table in
-            table.map { Ramp.adjust($0,channel:i,dim:dim,warmth:warmth,contrast:contrast) }
-        }
+    func apply(_ adjusted:[[Float]]? = nil) -> Bool {
+        // Passing no curves restores the exact pre-session calibration.
+        let values = adjusted ?? samples
+        guard values.count == 3, let n = values.first?.count, (2...65536).contains(n),
+              values.allSatisfy({ $0.count == n }) else { return false }
         return CGSetDisplayTransferByTable(id,UInt32(n),values[0],values[1],values[2]) == .success
     }
 }
