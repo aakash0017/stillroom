@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app="${STILLROOM_OUTPUT:-Stillroom.app}"
-dmg="${STILLROOM_DMG:-Stillroom-0.7.6.dmg}"
-test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 0.7.6
+dmg="${STILLROOM_DMG:-Stillroom-0.7.7.dmg}"
+test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 0.7.7
 codesign --verify --strict --deep "$app"
 stage="$(mktemp -d "${TMPDIR:-/tmp}/Stillroom-DMG.XXXXXX")"
 root="$stage/Stillroom"

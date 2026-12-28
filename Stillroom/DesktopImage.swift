@@ -30,7 +30,7 @@ private struct WallpaperBackup: Codable, Equatable {
     var read: (NSScreen)->URL? = { NSWorkspace.shared.desktopImageURL(for:$0) }
     var options: (NSScreen)->WallpaperOptions = { NSWorkspace.shared.desktopImageOptions(for:$0) ?? [:] }
     var write: (URL,NSScreen,WallpaperOptions)throws->Void = { try NSWorkspace.shared.setDesktopImageURL($0,for:$1,options:$2) }
-    private var applied = [CGDirectDisplayID:URL]()
+    private var applied = Set<CGDirectDisplayID>()
     private var syncing = false
     private let fm = FileManager.default
 
@@ -75,10 +75,10 @@ private struct WallpaperBackup: Codable, Equatable {
         }
         return url
     }
-    // A Space can have its own wallpaper. Apply only when starting or editing on this desktop.
-    // A stored backup is used only when macOS still reports our image as the current one.
-    func sync(root:URL,active:Bool,scene:String,look:Look,spaceChanged:Bool) -> String? {
-        if syncing || (spaceChanged && active) { return nil }
+    // Different Spaces on the same display can have different originals. A
+    // display ID alone cannot tell us which wallpaper to restore.
+    func sync(root:URL,active:Bool,scene:String,look:Look,reconcile:Bool) -> String? {
+        if syncing { return nil }
         if !active && !fm.fileExists(atPath:root.path) { return nil }
         syncing = true
         defer { syncing = false; if !active { applied.removeAll() } }
@@ -95,7 +95,7 @@ private struct WallpaperBackup: Codable, Equatable {
                 UUID(uuidString:dir.lastPathComponent) != nil && current.lastPathComponent.hasPrefix("Home-")
             do {
                 if active {
-                    if let prior = applied[id], prior.standardizedFileURL != current.standardizedFileURL && !own { continue }
+                    if !reconcile && !own && applied.contains(id) { continue }
                     let folder:URL
                     if own {
                         _ = try backup(in:dir)
@@ -108,7 +108,7 @@ private struct WallpaperBackup: Codable, Equatable {
                     if current.standardizedFileURL != image.standardizedFileURL {
                         try write(image,screen,[.imageScaling:NSImageScaling.scaleProportionallyUpOrDown.rawValue,.allowClipping:true])
                     }
-                    applied[id] = image
+                    applied.insert(id)
                 } else if own {
                     let saved = try backup(in:dir)
                     guard saved.url.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
@@ -148,11 +148,21 @@ final class DesktopPanel: NSPanel {
 }
 
 extension Desk {
-    func syncDesktopImages(spaceChanged:Bool = false) {
+    func spaceChanged() {
+        spaceSync?.cancel()
+        // Don't replace panels or touch the Dock while Mission Control slides.
+        // macOS can still return the previous Space's image during the slide.
+        spaceSync = Task { [weak self] in
+            try? await Task.sleep(for:.milliseconds(350))
+            guard !Task.isCancelled, let self, !self.screenLocked else { return }
+            self.syncDesktopImages(reconcile:true)
+        }
+    }
+    func syncDesktopImages(reconcile:Bool = false) {
         let active = quiet && prefs.nativeWallpaper != false
         guard let root = store?.root.appendingPathComponent("Desktop Images",isDirectory:true) else { return }
-        let issue = desktopImages.sync(root:root,active:active,scene:wallpaperScene,look:theme,spaceChanged:spaceChanged)
-        if issue != wallpaperIssue && !(spaceChanged && active) { wallpaperIssue = issue }
+        let issue = desktopImages.sync(root:root,active:active,scene:wallpaperScene,look:theme,reconcile:reconcile)
+        if issue != wallpaperIssue { wallpaperIssue = issue }
     }
     func updateWallpaper() {
         var next = [DesktopPanel]()

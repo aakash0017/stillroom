@@ -116,6 +116,25 @@ struct Landscape: View {
     }
 }
 
+// Use the same framing as the desktop, with a little shading where macOS
+// brings in its clock. The system supplies all text and authentication UI.
+struct LockWallpaper: View {
+    let look: Look
+    let scene: String
+    let image: CGImage?
+    var body: some View {
+        ZStack {
+            if let image {
+                StillBackground(image:image).saturation(look == .graphite ? 0:1)
+            } else {
+                Landscape(scene:scene,look:look,arrival:1)
+            }
+            LinearGradient(colors:[.black.opacity(0.29),.black.opacity(0.08),.black.opacity(0.18)],
+                           startPoint:.top,endPoint:.bottom)
+        }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
 struct Home: View {
     @EnvironmentObject var d: Desk
     @Environment(\.accessibilityReduceMotion) var reduce
@@ -149,6 +168,7 @@ private struct HomeControl: View {
 
 struct HomeSurface: View {
     @EnvironmentObject var d:Desk
+    @Environment(\.accessibilityReduceMotion) private var reduce
     let desktop:Bool
     let progress:Double
     var foreground: Color { d.theme == .night ? Color(hex:0xF2EEDC):d.theme.ink }
@@ -162,7 +182,7 @@ struct HomeSurface: View {
             ZStack(alignment:.topLeading) {
                 if let item, let image {
                     LivingWallpaper(item:item,image:image,look:d.theme,
-                                    animate:d.quiet && d.prefs.dailyMotion != false,arrival:progress)
+                                    animate:d.quiet && !d.screenLocked && d.prefs.dailyMotion != false,arrival:progress)
                         .saturation(d.theme == .graphite ? 0:1).ignoresSafeArea()
                 } else {
                     Landscape(scene:d.prefs.scene,look:d.theme,arrival:progress)
@@ -176,6 +196,9 @@ struct HomeSurface: View {
                 HStack(spacing:6) {
                     Spacer()
                     HStack(spacing:6) {
+                        if d.quiet {
+                            HomeControl(icon:"lock",title:"Lock Screen") { d.lockMac() }
+                        }
                         HomeControl(icon:"magnifyingglass",title:d.searchShortcutActive ? "Search  ⌘Space":"Search  ⌘J") { d.search.toggle(d) }
                         HomeControl(icon:"gearshape",title:desktop ? "Settings":"Settings  ⌘,") {
                             d.panel = .theme
@@ -214,6 +237,13 @@ struct HomeSurface: View {
                     DesktopPins(size:box.size,progress:progress)
                 }
             }.buttonStyle(.plain).foregroundStyle(foreground).clipped()
+                .overlay {
+                    if d.quiet && d.screenLocked {
+                        LockWallpaper(look:d.theme,scene:d.prefs.scene,image:image)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(reduce || d.screenLocked ? nil : .easeOut(duration:0.36),value:d.screenLocked)
         }
     }
     func timePart(_ format:String) -> String {

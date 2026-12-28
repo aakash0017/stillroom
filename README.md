@@ -4,7 +4,7 @@ Stillroom gives your Mac a quiet desktop with a daily wallpaper, pinned apps and
 
 ## Install
 
-**0.7.6** runs on macOS 14 or newer. Quit any earlier Stillroom build before switching. Open the DMG and drag **Stillroom** to **Applications**, or build from source using the instructions below. The app includes its own display restoration helper. On first launch, this version carries over your existing preferences, pins and notes.
+**0.7.7** runs on macOS 14 or newer. Quit any earlier Stillroom build before switching. Open the DMG and drag **Stillroom** to **Applications**, or build from source using the instructions below. The app includes its own display restoration helper. On first launch, this version carries over your existing preferences, pins and notes.
 
 ## Daily desktop
 
@@ -24,6 +24,14 @@ Settings opens to **Theme**. Choose Linen for a warm paper tint, Pine for a soft
 
 Each theme remembers its own brightness, warmth and contrast. Brightness scales the display output from 55% to 100%. The reset button restores those three settings for the selected theme. **Grayscale across apps** stays the same when you switch themes. If an older version had custom display levels, Stillroom carries them over to the active theme.
 
+## Lock the Mac
+
+After Start, click the padlock beside Search on Home or choose **Lock Screen** from Stillroom’s leaf menu while using another app. The wallpaper fades in across connected displays and macOS takes over to lock the Mac. Reduce Motion skips the fade. Only macOS handles Touch ID and password entry. Home fades back in after unlock.
+
+Keep **Settings → Theme → Match the Mac wallpaper** on for the same artwork behind the system clock. Stillroom sets a still image on the active Space of each display. The Mac decides how that image appears when locked. The physical Lock key and **Control–Command–Q** still lock immediately through macOS. They skip Stillroom’s outgoing animation. Screen savers and the startup login screen keep their own settings.
+
+Stillroom’s Lock button calls an optional macOS login interface that may change with OS updates. If the request fails, the transition disappears and Stillroom suggests the system shortcut.
+
 ## Search and pin apps
 
 Press **⌘Space** or click the magnifying glass on Home. Use **⌘J** in Stillroom as a fallback. Type a name, move through results with the arrow keys and press Return to open. Clicking an app row also launches it directly. Escape, a click outside the panel, or a switch to another app or Space closes search. The outside click still reaches its destination. Pinning an app does not launch it. Click a pin or press **⌘P** to pin or unpin the selected app without opening it. Pinned apps appear on the desktop after Start.
@@ -34,7 +42,7 @@ To use ⌘Space, free it first by turning off **Show Spotlight search** in **Sys
 
 ## Desktop behavior
 
-The app sets the wallpaper on the current desktop of each connected display through [NSWorkspace](https://developer.apple.com/documentation/appkit/nsworkspace/setdesktopimageurl(_:for:options:)). It saves the original file reference and options locally before making the change. Home controls sit over Finder icons. Your files remain in place. The app keeps the same panels during normal Space switches. It avoids writing wallpaper or Dock preferences on each swipe.
+The app sets the wallpaper on the current desktop of each connected display through [NSWorkspace](https://developer.apple.com/documentation/appkit/nsworkspace/setdesktopimageurl(_:for:options:)). It saves the original file reference and options locally before making the change. Home controls sit over Finder icons. Your files remain in place. The app keeps the same panels during normal Space switches. After a switch settles, it checks the active desktop and applies the current artwork if needed. It checks again when you lock. Dock preferences stay unchanged during a swipe.
 
 Restore changes the wallpaper back only if the Mac still reports a Stillroom image. If the previous Space or a disconnected screen is unavailable during Restore, return to it with Stillroom open and the session stopped to let it recover the image. Dynamic wallpapers, rotating collections and screen savers can have extra state that the image file alone cannot reproduce.
 

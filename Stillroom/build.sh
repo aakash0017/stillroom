@@ -14,7 +14,7 @@ done
 cp -X Artwork/Daily.json "$app/Contents/Resources/Artwork/"
 cp Info.plist "$app/Contents/"
 target="$(uname -m)-apple-macosx14.0"
-xcrun swiftc -target "$target" -swift-version 5 -O Colors.swift Hardware.swift HardwareControl.swift Model.swift DisplayProfile.swift Daily.swift LivingWallpaper.swift Desk.swift Desktop.swift Views.swift Notes.swift Home.swift HomePins.swift Search.swift DesktopImage.swift PinLayout.swift Settings.swift -o "$app/Contents/MacOS/Stillroom"
+xcrun swiftc -target "$target" -swift-version 5 -O Colors.swift Hardware.swift HardwareControl.swift Model.swift DisplayProfile.swift Daily.swift LivingWallpaper.swift Desk.swift ScreenLock.swift Desktop.swift Views.swift Notes.swift Home.swift HomePins.swift Search.swift DesktopImage.swift PinLayout.swift Settings.swift -o "$app/Contents/MacOS/Stillroom"
 xcrun swiftc -target "$target" -O Colors.swift Hardware.swift Restore.swift -o "$app/Contents/MacOS/StillroomRestore"
 sign=(--force --sign "${SIGN_IDENTITY:--}" --options runtime)
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then sign+=(--timestamp); fi

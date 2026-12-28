@@ -37,6 +37,10 @@ struct LocalApp: Identifiable {
     @Published var dockIssue:String?
     var dockCheck:Task<Void,Never>?
     let desktopImages = DesktopImages()
+    var spaceSync: Task<Void,Never>?
+    private var spaceObserver: NSObjectProtocol?
+    let screenLock = ScreenLock()
+    @Published private(set) var screenLocked = false
     private var hasOpened = false
     @Published var quiet = false
     @Published var quietStart: Date?
@@ -87,6 +91,17 @@ struct LocalApp: Identifiable {
             message = "Local settings unavailable. Saving is disabled to protect existing data. " + error.localizedDescription
         }
         section = prefs.start
+        screenLock.onChange = { [weak self] locked in self?.lockStateChanged(locked) }
+        screenLock.onFailure = { [weak self] in
+            self?.showDesk(.home)
+            self?.message = "Stillroom couldn’t confirm that your Mac locked. Press Control–Command–Q to lock it now."
+        }
+        // The original SwiftUI scene is hidden during a session. Keep observing
+        // Space changes even when another app is frontmost.
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(forName:NSWorkspace.activeSpaceDidChangeNotification,
+                                                                          object:nil,queue:.main) { [weak self] _ in
+            Task { @MainActor in self?.spaceChanged() }
+        }
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(forName:NSWorkspace.didActivateApplicationNotification,object:nil,queue:.main) { [weak self] _ in
             Task { @MainActor in
                 if NSApp.isActive { self?.refreshSearchShortcut() }
@@ -112,6 +127,30 @@ struct LocalApp: Identifiable {
         now = date
         if quiet && (reapplyDisplay || previous != theme) { updateFilter() }
         if let start = quietStart, now.timeIntervalSince(start) >= 1.2 { quietStart = nil }
+        if screenLocked && !ScreenLock.systemLocked { lockStateChanged(false) }
+    }
+    func lockMac() {
+        guard quiet, !screenLocked else { return }
+        search.close()
+        if prefs.nativeWallpaper != false {
+            spaceSync?.cancel()
+            syncDesktopImages(reconcile:true)
+        }
+        screenLock.request {
+            LockWallpaper(look:theme,scene:prefs.scene,image:today.flatMap { DailyGallery.shared.image(for:$0) })
+        }
+    }
+    private func lockStateChanged(_ locked:Bool) {
+        guard screenLocked != locked else { return }
+        screenLocked = locked
+        if locked {
+            search.close()
+            // A hardware lock can arrive before the Space-change debounce.
+            if quiet && prefs.nativeWallpaper != false { syncDesktopImages(reconcile:true) }
+        } else if quiet {
+            updateFilter()
+            spaceChanged()
+        }
     }
     func launch(_ item: LocalApp) {
         if let running = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.path == item.id }) {
@@ -229,9 +268,6 @@ private struct DeskWindowContent: View {
     var body: some Scene {
         Window("Stillroom", id:"desk") {
             DeskWindowContent(desk:desk)
-                .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.activeSpaceDidChangeNotification)) { _ in
-                    desk.syncDesktopImages(spaceChanged:true)
-                }
                 .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.screensDidWakeNotification)) { _ in
                     desk.advance(reapplyDisplay:true)
                 }
@@ -274,6 +310,7 @@ struct MenuItems: View {
             if !desk.quiet { open(id:"desk") }
             DispatchQueue.main.async { desk.toggleQuiet() }
         }
+        if desk.quiet { Button("Lock Screen") { desk.lockMac() } }
         if !desk.quiet { Button("Restore Mac Appearance") { desk.restoreDesktop() } }
         Divider()
         Button("Quit Stillroom") { NSApp.terminate(nil) }

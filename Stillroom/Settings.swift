@@ -160,7 +160,7 @@ struct PreferencesView: View {
         }
     }
     var about: some View {
-        Section("Stillroom 0.7.6") {
+        Section("Stillroom 0.7.7") {
             Text("A quieter Mac desktop with daily wallpapers, app shortcuts and display controls.")
             Button("Reset preferences…") { resetting = true }.confirmationDialog("Reset preferences and clear pinned apps? Your notes will stay in place.",isPresented:$resetting,titleVisibility:.visible) {
                 Button("Reset preferences") {

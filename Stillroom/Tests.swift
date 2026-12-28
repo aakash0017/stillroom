@@ -53,6 +53,7 @@ import ImageIO
         assert(preferences.homeTime(at:midnight) == "00:00" && preferences.homeTime(at:afternoon) == "13:05")
         try checkPins()
         try checkDisplayProfiles()
+        checkLockPlan()
         assert(SectionID.allCases == [.home,.apps,.notes,.settings])
         assert(SectionID.sidebar == [.home,.notes,.settings])
         print("PASS • Home time, saved icon positions, row order and simplified navigation")
@@ -245,6 +246,19 @@ import ImageIO
         let reopened = try store.readNotes()
         assert(reopened == book.notes)
         print("PASS • note search, 200 switches, edit isolation, autosave on quit and removal")
+    }
+
+    static func checkLockPlan() {
+        let main = CGRect(x:0,y:0,width:1470,height:956)
+        let left = CGRect(x:-1920,y:-120,width:1920,height:1080)
+        let above = CGRect(x:80,y:956,width:1200,height:1920)
+        let layout = LockPlan(screens:[main,left,above,main,.zero],reduceMotion:false)
+        assert(layout.frames == [main,left,above])
+        assert(layout.duration > 0 && layout.duration <= 0.3)
+        for plan in [LockPlan(screens:[],reduceMotion:false),LockPlan(screens:[main,left],reduceMotion:true)] {
+            assert(plan.duration == 0 && plan.frames.isEmpty)
+        }
+        print("PASS • lock transition layout across extended, mirrored and rotated displays, and Reduce Motion")
     }
 
     static func checkUpgrade(in root:URL,saved:AppSettings) throws {
