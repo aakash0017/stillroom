@@ -1,0 +1,17 @@
+Stillroom/.build/
+.DS_Store
+*.app/
+*.zip
+*.dmg
+*.p8
+*.p12
+*.cer
+*.pem
+*.key
+.env*
+Stillroom for Mac/
+Previews/
+Phos-REA.md
+Types.tsv
+evidence/
+Stillroom/Artwork-Prompts.json
