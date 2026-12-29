@@ -1,3 +1,5 @@
+[![Play the 38-second Stillroom launch film with sound and optional English captions](media/stillroom-film.jpg)](https://aakash0017.github.io/stillroom/#play)
+
 # Stillroom for Mac
 
 Stillroom gives your Mac a quiet desktop with a daily wallpaper, pinned apps and a local notebook. The sidebar has Home (⌘1), Notes (⌘3) and Settings (⌘4 or ⌘,). The app grid remains available with ⌘2 or from Search.
