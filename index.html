@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1916">
+<meta name="description" content="Watch the 38-second Stillroom for Mac launch film. A new view every day, adjustable light across apps and a notebook that stays on your Mac.">
+<meta property="og:title" content="Stillroom for Mac · A little space to think.">
+<meta property="og:type" content="video.other">
+<meta property="og:description" content="From a morning in Jaipur to snowfall in Norway. Watch the 38-second film.">
+<meta property="og:image" content="https://aakash0017.github.io/stillroom/lofoten.jpg">
+<title>Stillroom for Mac · A little space to think.</title>
+<link rel="icon" href="stillroom.png">
+<style>
+  :root {color-scheme:dark; --paper:#fbf6e9; --cool:#c2d1c9; --pine:#0c1916}
+  * {box-sizing:border-box}
+  body {margin:0; background:radial-gradient(ellipse at 52% 35%,#263f36 0,var(--pine) 67%); color:var(--paper); font:500 15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; display:grid; place-items:center; min-height:100vh; min-height:100svh; padding:16px 0}
+  main {width:min(92vw,1440px,max(660px,calc((100svh - 176px) * 16 / 9)))}
+  a {color:inherit; text-underline-offset:4px; text-decoration:none}
+  a:hover {text-decoration:underline}
+  a:focus-visible,button:focus-visible,video:focus-visible {outline:3px solid #ffe09d; outline-offset:4px}
+  header,nav,h1,footer,.info,.download {display:flex;align-items:center;gap:18px}
+  header,footer {justify-content:space-between}
+  header {margin-bottom:20px}
+  h1 {gap:10px; margin:0; font:500 clamp(24px,2.6vw,33px)/1 ui-serif,Georgia,serif; letter-spacing:-.045em}
+  h1 img {width:1.34em;height:1.34em}
+  nav {gap:clamp(16px,2vw,32px)}
+  .repo {color:var(--cool)}
+  .get {border:1px solid #b7cfbe66; padding:9px 17px; border-radius:99px}
+  .get:hover {background:#fbf6e916; text-decoration:none}
+  .screen {position:relative; isolation:isolate; background:#030706; border-radius:clamp(10px,1.5vw,21px); box-shadow:0 23px 55px #02090655,0 0 0 1px #d2ddc426}
+  video {display:block; width:100%; height:auto; aspect-ratio:16/9; border-radius:inherit}
+  .cover {position:absolute; inset:0; border:0; background:linear-gradient(170deg,#07171111,#07171149); width:100%; height:100%; padding:0; border-radius:inherit; cursor:pointer; display:grid; place-items:center}
+  .cover[hidden] {display:none}
+  .cover svg {width:clamp(64px,9vw,112px); border-radius:50%; color:var(--pine); background:var(--paper); box-shadow:0 9px 36px #09130f44; transition:transform .25s ease}
+  @media (prefers-reduced-motion:no-preference) {.cover:hover svg {transform:scale(1.055)}}
+  footer {margin-top:20px;color:var(--cool);font-size:14px}
+  .title {color:var(--paper);font:400 clamp(20px,2.45vw,29px)/1.2 ui-serif,Georgia,serif; letter-spacing:-.032em}
+  .length {font-variant-numeric:tabular-nums}
+  .info {gap:15px}
+  .download {gap:6px}
+  .info a {border-left:1px solid #b7cfbe4f; padding-left:15px}
+  @media(max-width:725px) {
+    main {width:94vw}
+    header {margin-bottom:18px}
+    h1 {gap:5px}
+    nav {font-size:13px;gap:12px}
+    .get {padding:8px 12px}
+    footer {display:grid; gap:13px}
+    .info {font-size:13px}
+  }
+  @media(max-width:410px) {nav .repo {display:none}}
+  @media(orientation:landscape) and (max-height:520px) {
+    body {padding:0} main {width:min(100vw,177.7778svh)}
+    header,footer {display:none} .screen {border-radius:0}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><img width="48" height="48" src="stillroom.png" alt="">Stillroom</h1>
+    <nav aria-label="Stillroom">
+      <a class="repo" href="https://github.com/aakash0017/stillroom">GitHub</a>
+      <a class="get" href="https://github.com/aakash0017/stillroom/releases/latest">Get Stillroom for Mac <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <div class="screen">
+    <video id="film" controls playsinline preload="metadata" poster="lofoten.jpg" aria-label="Stillroom for Mac launch film" width="1920" height="1080" src="Stillroom-Launch.mp4">
+      <track label="English" kind="captions" srclang="en" src="Stillroom.en.vtt">
+      <a href="Stillroom-Launch.mp4">Watch the MP4</a>
+    </video>
+    <button type="button" class="cover" aria-label="Play Stillroom launch film with sound" hidden>
+      <svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M40 32Q37 30 37 34V66Q37 70 40 68L69 52Q72 50 69 48Z"/></svg>
+    </button>
+  </div>
+  <footer>
+    <span class="title">A little space to think.</span>
+    <div class="info">
+      <span class="length">0:38</span>
+      <a href="Stillroom.en.vtt" download>English captions</a>
+      <a class="download" href="Stillroom-Launch.mp4" download>MP4 <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2V12M5 8L9 12L13 8M3 15.5H15"/></svg></a>
+    </div>
+  </footer>
+</main>
+<script>
+  const film = document.querySelector('video')
+  const cover = document.querySelector('.cover')
+  function revealPlayer() {
+    cover.hidden = true
+    film.controls = true
+  }
+  function showCover() {
+    film.controls = false
+    cover.hidden = false
+  }
+  function startFilm() {
+    revealPlayer()
+    film.play().catch(() => {
+      if (film.paused && !film.error) showCover()
+    })
+  }
+  cover.addEventListener('click', () => {
+    startFilm()
+    film.focus({preventScroll: true})
+  })
+  film.addEventListener('playing', revealPlayer)
+  film.addEventListener('error', revealPlayer)
+  film.addEventListener('ended', () => {
+    film.load()
+    showCover()
+  })
+  if (!film.error) {
+    showCover()
+    if (location.hash === '#play') startFilm()
+  }
+</script>
+</body>
+</html>
